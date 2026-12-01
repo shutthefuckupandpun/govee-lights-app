@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f6f5f2">
+<meta name="theme-color" content="#101114">
+<script>try { if (localStorage.theme === 'light') { document.documentElement.dataset.theme = 'light'; document.querySelector('meta[name=theme-color]').content = '#f6f5f2'; } } catch (e) {}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lights">
 <link rel="manifest" href="/manifest.json">
@@ -12,7 +13,7 @@
 <title>Lights</title>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
-  :root { --bg:#f6f5f2; --card:#fff; --ink:#1d1d1f; --mute:#66666b; --line:#e8e6e1; --soft:#f1efeb; --bad:#c0392b; --ease-out:cubic-bezier(.23, 1, .32, 1); }
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#1d1d1f; --mute:#66666b; --line:#e8e6e1; --soft:#f1efeb; --bad:#c0392b; --track:#e4e2dc; --ease-out:cubic-bezier(.23, 1, .32, 1); }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   :root { accent-color:var(--ink); caret-color:var(--ink); }
   ::selection { background:#e2ddd2; color:var(--ink); }
@@ -34,18 +35,18 @@
   input[type=range] { -webkit-appearance:none; appearance:none; display:block; width:100%; height:44px; margin:0; background:none; pointer-events:none; --p:.5; --h:6px; --t:24px; --fill:var(--ink); }
   .ctl:has(> input[type=range]) { touch-action:pan-y; cursor:pointer; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   .ctl:has(> input[type=range]:disabled) { cursor:default; }
-  input[type=range]::-webkit-slider-runnable-track { height:var(--h); border-radius:99px; background:linear-gradient(var(--fill), var(--fill)) 0 0 / calc(var(--t) / 2 + var(--p) * (100% - var(--t))) 100% no-repeat, #e4e2dc; transition:height 200ms var(--ease-out); }
+  input[type=range]::-webkit-slider-runnable-track { height:var(--h); border-radius:99px; background:linear-gradient(var(--fill), var(--fill)) 0 0 / calc(var(--t) / 2 + var(--p) * (100% - var(--t))) 100% no-repeat, var(--track); transition:height 200ms var(--ease-out); }
   input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:var(--t); height:var(--t); margin-top:calc((var(--h) - var(--t)) / 2); border-radius:50%; background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.14), 0 2px 6px rgba(0,0,0,.16); transition:margin-top 200ms var(--ease-out), scale 200ms var(--ease-out), box-shadow 200ms var(--ease-out); }
   input[type=range].drag { --h:12px; }
   input[type=range].drag::-webkit-slider-thumb { scale:1.12; box-shadow:0 0 0 .5px rgba(0,0,0,.14), 0 4px 12px rgba(0,0,0,.2); }
-  input[type=range]::-moz-range-track { height:var(--h); border-radius:99px; background:#e4e2dc; }
+  input[type=range]::-moz-range-track { height:var(--h); border-radius:99px; background:var(--track); }
   input[type=range]::-moz-range-progress { height:var(--h); border-radius:99px; background:var(--fill); }
   input[type=range]::-moz-range-thumb { width:var(--t); height:var(--t); border:0; border-radius:50%; background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.14), 0 2px 6px rgba(0,0,0,.16); }
   input[type=range]:disabled { opacity:.35; }
   /* extra dim on: a small gap in the track marks where the light's own 1% ends and the darker-colors zone starts */
   #bright.extra { --cut:calc(10 / 110); --gap:linear-gradient(var(--card), var(--card)) calc(var(--t) / 2 + var(--cut) * (100% - var(--t)) - 1.5px) 0 / 3px 100% no-repeat; }
-  #bright.extra::-webkit-slider-runnable-track { background:var(--gap), linear-gradient(var(--fill), var(--fill)) 0 0 / calc(var(--t) / 2 + var(--p) * (100% - var(--t))) 100% no-repeat, #e4e2dc; }
-  #bright.extra::-moz-range-track { background:var(--gap), #e4e2dc; }
+  #bright.extra::-webkit-slider-runnable-track { background:var(--gap), linear-gradient(var(--fill), var(--fill)) 0 0 / calc(var(--t) / 2 + var(--p) * (100% - var(--t))) 100% no-repeat, var(--track); }
+  #bright.extra::-moz-range-track { background:var(--gap), var(--track); }
   .white { margin-top:14px; border-top:1px solid var(--line); }
   .white summary { display:flex; align-items:center; gap:10px; min-height:48px; list-style:none; cursor:pointer; font-size:15px; font-weight:500; }
   .white summary::-webkit-details-marker { display:none; }
@@ -138,19 +139,34 @@
   .controls { display:flex; align-items:flex-end; gap:16px; }
   /* off: empty sockets, a grey slider; dragging brightness turns the light back on */
   #liveCard.off input[type=range] { --fill:#c4c1ba; }
-  .paintbar { display:none; flex-wrap:wrap; gap:8px; align-items:center; background:var(--soft); border-radius:12px; padding:10px; margin-top:12px; }
-  .paintbar.on { display:flex; animation:rise 200ms var(--ease-out) both; }
-  .paintbar .btn { padding:0 14px; }
-  #paintBtn { flex:1; font-variant-numeric:tabular-nums; }
-  .paintbar .sels { width:100%; gap:6px; flex-wrap:nowrap; }
-  .paintbar .hint { flex:1; min-width:0; margin:0 0 0 6px; }
-  .strip { display:grid; grid-template-columns:repeat(21, minmax(0, 1fr)); gap:5px; margin-top:14px; }
-  .bulb { min-width:0; width:100%; aspect-ratio:1; border-radius:50%; border:0; padding:0; background:#e9e7e2; box-shadow:inset 0 0 0 1px rgba(0,0,0,.08); cursor:pointer; outline-offset:2px; }
-  .bulb.sel { outline:3px solid var(--ink); outline-offset:1px; }
-  /* off Control the strip is a slim, read-only preview */
-  body:not([data-view=control]) .strip { grid-template-columns:repeat(var(--n), minmax(0, 1fr)); gap:0; height:10px; border-radius:99px; overflow:hidden; }
-  body:not([data-view=control]) .bulb { aspect-ratio:auto; height:100%; border-radius:0; box-shadow:none; }
-  body:not([data-view=control]) #liveCard .sub { display:none; }
+  /* the light drawn as a winding string of segments; tap or swipe to pick them, then paint */
+  .paintbar { background:var(--soft); border-radius:12px; padding:12px; margin-top:12px; }
+  .paintbar .head { margin:-4px 0 4px; flex-wrap:wrap; }
+  .paintbar .sels { display:flex; flex-wrap:wrap; }
+  .paintbar .sels .linkbtn { padding:0 6px; }
+  .paintbar .hint { margin:0; font-variant-numeric:tabular-nums; }
+  .paintrow { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 10px; }
+  .paintrow .sw.custom input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+  .paintrow .sw.custom:focus-within { outline:2px solid var(--ink); outline-offset:2px; }
+  .paintbar .off-sel { opacity:.4; pointer-events:none; }
+  .strip { margin-top:14px; }
+  .strip svg { display:block; width:100%; height:auto; touch-action:pan-y; -webkit-user-select:none; user-select:none; }
+  .seg-g { cursor:pointer; outline:none; }
+  .seg-g .hit { fill:transparent; }
+  .seg-g path { fill:none; stroke-width:14; }
+  .seg-g .edge { stroke:var(--line); stroke-width:17; }
+  .seg-g.sel .edge { stroke:var(--ink); stroke-width:21; }
+  .seg-g:focus-visible .edge { stroke:var(--ink); stroke-width:21; stroke-dasharray:4 3; }
+  .seg-g circle { fill:var(--soft); stroke:var(--mute); stroke-width:1.5; }
+  .seg-g .tick { fill:none; stroke:var(--mute); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .seg-g.sel circle { fill:var(--ink); stroke:var(--ink); }
+  .seg-g.sel .tick { stroke:var(--card); }
+  .seg-g text { fill:var(--mute); font-size:11px; text-anchor:middle; font-variant-numeric:tabular-nums; }
+  .seg-g.sel text { fill:var(--ink); font-weight:600; }
+  /* off Control the string is a read-only preview */
+  body:not([data-view=control]) .seg-g :is(circle, .tick, text) { display:none; }
+  body:not([data-view=control]) :is(#paintbar, #liveCard .sub) { display:none; }
+  body:not([data-view=control]) .strip svg { max-height:90px; }
   .ask { display:flex; gap:8px; }
   .ask input { flex:1; min-width:0; border:1px solid var(--line); border-radius:12px; padding:12px 14px; font:inherit; background:var(--soft); }
   .ask input:focus { outline:2px solid var(--ink); outline-offset:-1px; background:#fff; }
@@ -319,9 +335,8 @@
   #qr { display:flex; justify-content:center; margin:8px 0 12px; }
   #qrLink { font-size:15px; word-break:break-all; color:var(--ink); }
   /* feel: press, hover, fades */
-  button, .btn, .chip, .tile, .sw, .slot, .bulb, input[type=color] { transition-property:scale, background-color, border-color, box-shadow, color; transition-duration:150ms; transition-timing-function:ease-out; }
+  button, .btn, .chip, .tile, .sw, .slot, input[type=color] { transition-property:scale, background-color, border-color, box-shadow, color; transition-duration:150ms; transition-timing-function:ease-out; }
   button:not(:disabled):active, input[type=color]:active { scale:.96; }
-  .bulb { transition:background-color 150ms linear, scale 150ms ease-out; }
   .btn.dark:disabled { opacity:1; background:var(--soft); color:var(--mute); border-color:var(--soft); }
   button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
   [tabindex="-1"]:focus { outline:none; }  /* sheet titles take the first focus so no control opens ringed */
@@ -339,10 +354,10 @@
     summary:hover::after { border-color:var(--ink); }
     .tile:not(.on):hover { border-color:#cfccc5; box-shadow:0 2px 8px rgba(0,0,0,.06); }
     .pages button:not(.on):hover { color:var(--ink); }
-    .sw:hover, .bulb:hover { scale:1.08; }
+    .sw:hover { scale:1.08; }
   }
   @media (prefers-reduced-motion:reduce) {
-    [data-page], #qrBox .card, :is(#timerSheet, #askSheet) .card, .msg.new, .paintbar.on, #askCard.open, #mythemes.editing .tacts { animation-name:fade !important; }
+    [data-page], #qrBox .card, :is(#timerSheet, #askSheet) .card, .msg.new, #askCard.open, #mythemes.editing .tacts { animation-name:fade !important; }
     .wstep, .scanning { animation:none !important; }
     .msg.busy::after { animation:pulse 1.6s ease-in-out infinite; }
     * { scale:none !important; }
@@ -351,6 +366,26 @@
     #toast { transform:translate(-50%, 0); }
   }
   #addLights { margin-right:auto; }
+  /* dark is the default; Settings > Dark mode off sets data-theme=light and none of this applies */
+  :root:not([data-theme=light]) { color-scheme:dark; --bg:#101114; --card:#1a1c20; --ink:#f2f2f4; --mute:#a2a4ab; --line:#30333a; --soft:#25282e; --bad:#ff7b6e; --track:#3a3d45; }
+  :root:not([data-theme=light]) ::selection { background:#44485a; }
+  :root:not([data-theme=light]) :is(.tile, .field, input[type=color], .composer:focus-within) { background-color:var(--card); }
+  :root:not([data-theme=light]) .wheel::before { background:var(--card); }
+  :root:not([data-theme=light]) :is(.btn.dark:not(:disabled), .days button[aria-pressed=true], #toast:not(.bad)) { color:var(--bg); }
+  :root:not([data-theme=light]) #toast.bad { background:#b42318; }
+  :root:not([data-theme=light]) :is(.power, .switch):not(.on, :checked) { background:#4a4d55; }
+  :root:not([data-theme=light]) :is(.dots span:not(.on), .mock span:not(.yes)) { background:var(--track); }
+  :root:not([data-theme=light]) :is(.alert, .msg.err) { background:#3a1d1b; }
+  :root:not([data-theme=light]) .alert .btn { border-color:#6e332e; }
+  :root:not([data-theme=light]) .warn { background:#3a2d10; color:#ffd88a; }
+  :root:not([data-theme=light]) #liveCard.off input[type=range] { --fill:#5a5d66; }
+  :root:not([data-theme=light]) #qr:not(:empty) > :is(canvas, img) { border:8px solid #fff; border-radius:8px; }
+  @media (hover:hover) {
+    :root:not([data-theme=light]) :is(.btn:not(:disabled), .chip, .tile:not(.on), .tabs button:not(.on), .seg button:not(.on)):hover { border-color:#555963; }
+    :root:not([data-theme=light]) :is(.btn.quiet:not(:disabled), .linkbtn:not(:disabled), .days button[aria-pressed=false]):hover { background:var(--soft); border-color:transparent; }
+    :root:not([data-theme=light]) :is(.btn.quiet.danger:not(:disabled), .tacts .linkbtn + .linkbtn):hover { background:#3a1d1b; }
+    :root:not([data-theme=light]) :is(.btn.dark:not(:disabled), .send:not(:disabled)):hover { background:#d4d4d8; }
+  }
   #askClose { width:36px; padding:0; }
   #askClose::after { inset:-4px; }
   #askClose .i { margin:0; }
@@ -363,12 +398,11 @@
     #pages, #noLights { grid-column:1 / -1; }
     [data-page], .foot { grid-column:2; min-width:0; }
     .foot { margin-top:8px; }
-    #side { position:sticky; top:20px; display:flex; flex-direction:column; max-height:calc(100dvh - 40px); }
+    #side { position:sticky; top:20px; display:flex; flex-direction:column; max-height:calc(100dvh - 40px); overflow-y:auto; scrollbar-width:thin; }
     #side > *, #askCard > * { flex:none; }
     #app #askCard { display:flex; flex-direction:column; flex-shrink:1; min-height:0; margin-bottom:0; }
     #askCard .logbox { flex-shrink:1; min-height:0; max-height:none; }
     #askClose { display:none; }
-    .strip { grid-template-columns:repeat(14, minmax(0, 1fr)); }
     #setup:not(.welcome) { max-width:640px; margin-inline:auto; }
     [data-page=settings] { grid-column:1 / -1; width:100%; max-width:640px; margin-inline:auto; }
     body[data-view=settings] .foot { grid-column:1 / -1; }
@@ -553,10 +587,14 @@
     <div class="strip" id="strip" data-advanced></div>
     <p class="hint" id="sceneNote" hidden></p>
     <div class="paintbar" id="paintbar" data-advanced>
-      <input type="color" id="pick" value="#ffffff" aria-label="Paint color">
-      <button class="btn dark" id="paintBtn" onclick="paint()">Paint</button>
-      <button class="btn" onclick="sel.clear();draw()">Cancel</button>
-      <div class="row sels"><button class="linkbtn" onclick="selectEvery(2)">Every 2nd</button><button class="linkbtn" onclick="selectEvery(1)">All</button></div>
+      <div class="head">
+        <p class="hint" id="selCount" aria-live="polite"></p>
+        <span class="sels"><button class="linkbtn" onclick="selectEvery(1)">Select all</button><button class="linkbtn" onclick="invertSelection()">Invert</button><button class="linkbtn" onclick="selectEvery(2)">Every 2nd</button><button class="linkbtn" onclick="sel.clear();draw()">Clear</button></span>
+      </div>
+      <div id="paintTools">
+        <div class="paintrow" id="paintSwatches" role="group" aria-label="Paint the selected segments"><label class="sw custom" id="pickWrap" title="Any color"><input type="color" id="pick" value="#00ff00" aria-label="Any color for the selected segments"></label></div>
+        <div class="ctl"><label class="small" for="segBright">Relative brightness <b id="segBrightVal" aria-hidden="true">100%</b></label><input type="range" id="segBright" min="1" max="100" value="100"></div>
+      </div>
     </div>
   </div>
 
@@ -677,6 +715,7 @@
   </div>
   <div class="card">
     <h2>App</h2>
+    <label class="setrow" for="darkMode"><span>Dark mode<small>Remembered on this device</small></span><input type="checkbox" class="switch" role="switch" id="darkMode" onchange="setDark(this.checked)"></label>
     <label class="setrow" for="autoUpdate"><span>Auto-update<small id="appVersion"></small></span><input type="checkbox" class="switch" role="switch" id="autoUpdate" checked onchange="post('/api/update', {enabled:this.checked})"></label>
     <label class="setrow" for="tryUntested"><span>Try untested models<small>Per-bulb effects on lights nobody has confirmed yet</small></span><input type="checkbox" class="switch" role="switch" id="tryUntested" onchange="post('/api/untested', {enabled:this.checked})"></label>
     <label class="setrow" for="extraDim"><span>Extra dim<small>Brightness goes below 1%. Effects and colors get darker; white and Govee scenes stop at 1%.</small></span><input type="checkbox" class="switch" role="switch" id="extraDim" onchange="post('/api/extra-dim', {enabled:this.checked})"></label>
@@ -1255,7 +1294,7 @@ let held = null, holdUntil = 0;
 const holding = r => r === held && (r.classList.contains('drag') || performance.now() < holdUntil);
 // extra dim: slider -10..0 = 0..1% (darker colors), 1..100 = the light's own brightness
 const toSlider = b => b < 1 ? Math.round(b * 10) - 10 : b, fromSlider = v => v < 0 ? (v + 10) / 10 : Math.max(1, v);
-const SHOW = {kelvin: v => (v < 3300 ? 'Warm' : v < 4800 ? 'Neutral' : 'Cool') + ' · ' + v + 'K', bright: v => { const b = fromSlider(+v); return b < 1 ? `${b}% · extra dim` : b + '%'; }, speed: v => +(+v).toFixed(2) + '×', amount: v => Math.round(v * 100) + '%',
+const SHOW = {segBright: v => v + '%', kelvin:v => (v < 3300 ? 'Warm' : v < 4800 ? 'Neutral' : 'Cool') + ' · ' + v + 'K', bright: v => { const b = fromSlider(+v); return b < 1 ? `${b}% · extra dim` : b + '%'; }, speed: v => +(+v).toFixed(2) + '×', amount: v => Math.round(v * 100) + '%',
   offset: v => offsetWords(+v) + (sunsetToday ? ' · today ' + fmt(timeOf(sunsetSpec(+v))) : '')};
 function slid(r) {
   const t = SHOW[r.id](r.value);
@@ -1340,37 +1379,117 @@ function syncControls() {
   if (key !== shownColors && !colorDragging && !colorWriting && !colorPending && !$('colorPicker').matches(':popover-open')) { shownColors = key; colorsUI(cs.map(c => [...c]), anim); }
 }
 function draw() {
-  $('paintbar').classList.toggle('on', sel.size > 0);
-  $('paintBtn').textContent = 'Paint ' + (sel.size === 1 ? '1 bulb' : sel.size + ' bulbs');
-  $('paintBtn').disabled = (light === 'all' ? ids() : [light]).some(k => !state?.lights[k]?.frame);
+  const ready = !(light === 'all' ? ids() : [light]).some(k => !state?.lights[k]?.frame);
+  $('selCount').textContent = sel.size ? `${sel.size} selected` : 'Tap or swipe segments to select';
+  $('paintTools').classList.toggle('off-sel', !sel.size || !ready);
+  $('paintTools').inert = !sel.size || !ready;
   const s = cur(), f = s?.frame || [], scene = s?.effect === 'scene';  // right after a light switch the reply may not have its bulbs yet
   $('sceneNote').hidden = !scene; $('sceneNote').textContent = scene ? (s.frame ? `${s.scene} is playing on the light. These are its colors; the light moves them on its own.` : `${s.scene} is playing on the light. Its colors can't be shown here.`) : '';
-  $('strip').querySelectorAll('.bulb').forEach((b, i) => { b.style.background = s && s.on && (!scene || s.frame) ? `rgb(${f[i] || [0,0,0]})` : ''; b.classList.toggle('sel', sel.has(i)); });
+  const painted = s?.effect === 'paint' && s.bulbs;  // painted: show each segment's own color, with its brightness as a number
+  if (s && sel.size) {  // the slider shows the first selected segment, unless it is being dragged
+    const r = $('segBright');
+    if (!holding(r)) { const v = String((painted && s.levels?.[Math.min(...sel)]) || 100); if (r.value !== v) { r.value = v; slid(r); } }
+  }
+  $('strip').querySelectorAll('.seg-g').forEach((g, i) => {
+    const c = painted ? s.bulbs[i] : f[i], level = (painted && s.levels?.[i]) || 100;
+    g.querySelector('.color').style.stroke = s && s.on && (!scene || s.frame) ? `rgb(${c || [0,0,0]})` : 'var(--track)';
+    const text = level + '%', label = g.querySelector('text'); if (label.textContent !== text) label.textContent = text;
+    g.classList.toggle('sel', sel.has(i)); g.setAttribute('aria-pressed', sel.has(i));
+  });
 }
 function selectEvery(k) { sel.clear(); for (let i = 0; i < N; i += k) sel.add(i); draw(); }
-async function paint() {
-  if (!sel.size) return;
-  const c = hex($('pick').value), picks = [...sel], n = picks.length; sel.clear(); draw();
-  const keys = light === 'all' ? ids() : [light];
-  for (const k of keys) {  // each light keeps its own unselected bulbs
-    const bulbs = (state.lights[k].frame || []).map(x => [...x]); picks.forEach(i => { if (i < bulbs.length) bulbs[i] = c; });
-    await post('/api/set', {light: k, settings: {effect:'paint', bulbs, on:true}}, k === keys.at(-1) ? `Painted ${n} bulb${n > 1 ? 's' : ''}. Pick any effect to make it move again` : null);
-  }
+function invertSelection() { for (let i = 0; i < N; i++) sel.has(i) ? sel.delete(i) : sel.add(i); draw(); }
+let painting = Promise.resolve();  // one write at a time, so each starts from the result of the one before
+function paint(change) {  // change = {color} or {level}, applied to the selected segments, which stay selected
+  if (!sel.size) return painting;
+  const picks = [...sel], target = light;
+  return painting = painting.then(async () => {
+    const keys = target === 'all' ? ids() : [target], n = picks.length;
+    for (const k of keys) {  // each light keeps its own unselected segments
+      const l = state.lights[k]; if (!l?.frame) return;
+      const painted = l.effect === 'paint' && l.bulbs;
+      const bulbs = (painted ? l.bulbs : l.frame).map(x => [...x]);
+      const levels = bulbs.map((_, i) => (painted && l.levels?.[i]) || 100);
+      picks.forEach(i => { if (i >= bulbs.length) return; if (change.color) bulbs[i] = change.color; if (change.level) levels[i] = change.level; });
+      const what = change.color ? 'Painted' : `Set ${change.level}% on`;
+      await post('/api/set', {light: k, settings: {effect:'paint', bulbs, levels, on:true}}, k === keys.at(-1) ? `${what} ${n} segment${n > 1 ? 's' : ''}` : null);
+    }
+  }).catch(e => console.error(e));
 }
 
+// The string runs left to right, turns down, runs back, and so on. Each segment is one piece of it.
+const SVG = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs, parent) {
+  const el = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  parent?.appendChild(el); return el;
+}
 function buildStrip() {
-  $('strip').style.setProperty('--n', N);
+  if (!N) return;
+  const per = N <= 30 ? 5 : N <= 60 ? 10 : 20, rows = Math.ceil(N / per), left = 40, right = 320, gap = 66, r = gap / 2, w = (right - left) / per;
+  const root = svg('svg', {viewBox: `-6 0 372 ${(rows - 1) * gap + 56}`, role: 'group', 'aria-label': 'Segments'}, $('strip'));
+  let drag = null, dragged = false;
+  const pick = (i, on) => on ? sel.add(i) : sel.delete(i);
   for (let i = 0; i < N; i++) {
-    const b = document.createElement('button'); b.className = 'bulb'; b.setAttribute('aria-label', 'Bulb ' + (i+1));
-    b.onclick = e => { if (e.shiftKey && last !== null) { for (let j = Math.min(last,i); j <= Math.max(last,i); j++) sel.add(j); } else sel.has(i) ? sel.delete(i) : sel.add(i); last = i; draw(); };
-    $('strip').appendChild(b);
+    const row = Math.floor(i / per), col = i % per, dir = row % 2 ? -1 : 1, y = 30 + row * gap;
+    const x0 = (dir > 0 ? left : right) + dir * col * w, x1 = x0 + dir * w, mid = (x0 + x1) / 2;
+    let d = `M ${x0 + dir} ${y} L ${x1 - dir} ${y}`;
+    if (row && col === 0) {  // second half of the turn coming down into this row
+      const side = dir < 0 ? right : left, bulge = side - dir * r, sweep = dir < 0 ? 1 : 0;
+      d = `M ${bulge} ${y - r} A ${r} ${r} 0 0 ${sweep} ${side} ${y} L ${x1 - dir} ${y}`;
+    }
+    if (col === per - 1 && i < N - 1) {  // first half of the turn leaving this row
+      const side = dir > 0 ? right : left, sweep = dir > 0 ? 1 : 0;
+      d = d.replace(/L [\d.]+ [\d.]+$/, `L ${side} ${y} A ${r} ${r} 0 0 ${sweep} ${side + dir * r} ${y + r}`);
+    }
+    const g = svg('g', {class: 'seg-g', role: 'button', tabindex: 0, 'aria-label': 'Segment ' + (i + 1)}, root);
+    g.dataset.i = i;
+    svg('rect', {class: 'hit', x: Math.min(x0, x1), y: y - 28, width: w, height: 52}, g);
+    svg('path', {class: 'edge', d}, g);
+    svg('path', {class: 'color', d}, g);
+    const dense = per > 10;  // too many to label: the outline still shows what is selected
+    if (!dense) {
+      const cr = per > 5 ? 5 : 7;
+      svg('circle', {cx: mid, cy: y - 19, r: cr}, g);
+      svg('path', {class: 'tick', d: `M ${mid - cr / 2} ${y - 19} l ${cr / 3} ${cr / 3} l ${cr * .6} ${-cr * .6}`}, g);
+    }
+    const label = svg('text', {x: mid, y: y + 21}, g);
+    if (dense) label.style.display = 'none'; else if (per > 5) label.style.fontSize = '8px';
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(i, !sel.has(i)); draw(); } });
   }
+  const segmentAt = e => { const g = document.elementFromPoint(e.clientX, e.clientY)?.closest('.seg-g'); return g && root.contains(g) ? +g.dataset.i : null; };
+  // a tap toggles one; a swipe across segments selects (or, starting on a selected one, deselects) all it crosses
+  root.addEventListener('pointerdown', e => { const i = segmentAt(e); dragged = false; if (i !== null) drag = {i, on: !sel.has(i)}; });
+  root.addEventListener('pointermove', e => {
+    if (!drag) return; const i = segmentAt(e); if (i === null || (!dragged && i === drag.i)) return;
+    dragged = true; pick(drag.i, drag.on); pick(i, drag.on); draw();
+  });
+  for (const ev of ['pointercancel', 'pointerleave']) root.addEventListener(ev, () => { drag = null; });
+  root.addEventListener('pointerup', () => { drag = null; });
+  root.addEventListener('click', e => {
+    const i = segmentAt(e); if (dragged || i === null) { dragged = false; return; }
+    if (e.shiftKey && last !== null) { for (let j = Math.min(last, i); j <= Math.max(last, i); j++) sel.add(j); } else pick(i, !sel.has(i));
+    last = i; draw();
+  });
 }
 SWATCHES.forEach(([name, c]) => {
   const b = document.createElement('button'); b.className = 'sw'; b.style.background = b.dataset.c = toHex(c); b.title = name; b.setAttribute('aria-label', name);
   b.onclick = () => setColor(c, `Changed to ${name}`);
   $('swatches').appendChild(b);
 });
+[['Red',[255,0,0]],['Orange',[255,127,0]],['Yellow',[255,230,0]],['Green',[0,255,0]],['Blue',[0,0,255]],['Cyan',[0,255,255]],['Purple',[140,0,255]],['Pink',[255,0,140]],['White',[255,255,255]],['Black (off)',[0,0,0]]].forEach(([name, c]) => {
+  const b = document.createElement('button'); b.className = 'sw'; b.style.background = toHex(c); b.title = name; b.setAttribute('aria-label', 'Paint ' + name);
+  b.onclick = () => paint({color: c});
+  $('paintSwatches').insertBefore(b, $('pickWrap'));
+});
+$('pick').addEventListener('change', e => paint({color: hex(e.target.value)}));
+$('segBright').addEventListener('change', e => paint({level: +e.target.value}));
+function setDark(on) {
+  if (on) delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = 'light';
+  document.querySelector('meta[name=theme-color]').content = on ? '#101114' : '#f6f5f2';
+  try { localStorage.theme = on ? 'dark' : 'light'; } catch (_) {}
+}
+$('darkMode').checked = document.documentElement.dataset.theme !== 'light';
 function drawChips(p) {  // a chip ending in … fills the box for you to finish; the others ask right away
   if (!CHIPS[p]) return;  // Settings has no Ask Claude
   $('chips').replaceChildren(...CHIPS[p].map(t => {

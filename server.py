@@ -55,9 +55,9 @@ FPS = 12
 HISTORY = 30
 EFFECTS = ("wave", "smoothwave", "shimmer", "twinkle", "comet", "fire", "aurora",
            "solid", "pattern", "chase", "march", "breathe", "rainbow", "paint", "custom")
-KEYS = ("effect", "colors", "speed", "amount", "brightness", "on", "bulbs", "animation", "scene", "kelvin")
+KEYS = ("effect", "colors", "speed", "amount", "brightness", "on", "bulbs", "levels", "animation", "scene", "kelvin")  # levels: painted looks only, % per bulb
 DEFAULT = {"effect": "wave", "colors": [[255, 200, 80], [255, 255, 255]], "speed": 1.0, "amount": 0.3,
-           "brightness": 100, "on": True, "bulbs": None, "animation": None, "scene": None, "kelvin": 2700}
+           "brightness": 100, "on": True, "bulbs": None, "levels": None, "animation": None, "scene": None, "kelvin": 2700}
 GOLD, SILVER = [255, 200, 80], [255, 255, 255]
 PRESETS = [
     ("Silver & gold wave", {"effect": "wave", "colors": [GOLD, SILVER], "speed": 1, "amount": 0.3}),
@@ -285,8 +285,8 @@ def scene_catalog(sku):
             req = request.Request("https://app2.govee.com/appsku/v1/light-effect-libraries?" + urlencode({"sku": sku}), headers={
                 "AppVersion": "6.5.02", "User-Agent": "GoveeHome/6.5.02 (com.ihoment.GoVeeSensor; build:2; iOS 16.5.0) Alamofire/5.6.4"})
             with request.urlopen(req, timeout=15) as response:
-                raw = response.read(2_000_001)
-            if len(raw) > 2_000_000:
+                raw = response.read(20_000_001)
+            if len(raw) > 20_000_000:  # H616D's list is 5.6 MB; only the names and codes are kept
                 raise ValueError("Catalog too large")
             categories = filter_scene_catalog(json.loads(raw))
         except (OSError, ValueError, KeyError, TypeError):
@@ -506,7 +506,9 @@ def render(p, t, n=N):
     if e == "pattern":
         return [cs[i % len(cs)] for i in range(n)]
     if e == "paint":
-        return (p["bulbs"] or [c0] * n)[:n]
+        out = (p["bulbs"] or [c0] * n)[:n]
+        levels = p.get("levels")  # each bulb's own brightness, relative to the light's
+        return [scale(c, levels[i] / 100) if i < len(levels) else c for i, c in enumerate(out)] if levels else out
     others = cs[1:] or cs  # sparkle and comet-head colors
     if e == "smoothwave":  # the colors in order flow down the strip, each fading into the next
         return [cycle(cs, (t * sp * 1.2 - i * amt * 0.38) / len(cs)) for i in range(n)]
@@ -762,6 +764,11 @@ def clean(p, n=N):
     if p.get("bulbs") is not None:
         b = rgb_list(p["bulbs"], N)[:n]
         p["bulbs"] = b + [[0, 0, 0]] * (n - len(b))
+    if p.get("levels") is not None:
+        v = p["levels"]
+        if not isinstance(v, list) or not 1 <= len(v) <= N or any(type(x) is not int or not 1 <= x <= 100 for x in v):
+            raise ValueError(f"Bulb brightness needs 1-{N} whole numbers from 1 to 100.")
+        p["levels"] = v[:n] + [100] * (n - len(v))
     for k, hi in (("speed", 5.0), ("amount", 1.0)):  # amount over 1 drives fire and shimmer negative
         if k in p:
             p[k] = max(0.05, min(hi, float(p[k])))

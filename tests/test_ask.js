@@ -23,19 +23,19 @@ delete context.state.lights.a; context.fixLight(); assert.equal(context.light, '
 delete context.state.lights.b; context.fixLight(); assert.equal(context.light, '');
 
 // A light switch can expose controls before its selected-frame poll arrives.
-const paintButton = {disabled: false};
+const paintTools = {inert: false, classList: {toggle() {}}};
 const drawContext = {
   light: 'a', state: {lights: {a: {frame: [[1, 2, 3]]}, b: {}}}, sel: new Set([0]),
   ids() { return Object.keys(drawContext.state.lights); }, cur: () => null,
-  $: id => id === 'paintBtn' ? paintButton : {classList: {toggle() {}}, querySelectorAll: () => []},
+  $: id => id === 'paintTools' ? paintTools : {classList: {toggle() {}}, querySelectorAll: () => []},
 };
 vm.createContext(drawContext);
 vm.runInContext(extract('function draw()', 'function selectEvery('), drawContext);
-drawContext.draw(); assert.equal(paintButton.disabled, false);
-drawContext.light = 'b'; drawContext.draw(); assert.equal(paintButton.disabled, true);
-drawContext.light = 'all'; drawContext.draw(); assert.equal(paintButton.disabled, true);
+drawContext.draw(); assert.equal(paintTools.inert, false);
+drawContext.light = 'b'; drawContext.draw(); assert.equal(paintTools.inert, true);
+drawContext.light = 'all'; drawContext.draw(); assert.equal(paintTools.inert, true);
 drawContext.state.lights.b.frame = [[4, 5, 6]];
-drawContext.draw(); assert.equal(paintButton.disabled, false);
+drawContext.draw(); assert.equal(paintTools.inert, false);
 
 (async () => {
   // A setup POST must not resolve until the fresh selection is available.

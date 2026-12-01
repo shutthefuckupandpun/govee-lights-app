@@ -47,7 +47,7 @@
     "H612F": {"slots": 5, "status": "untested", "name": "3m RGBIC+W Strip Light", "source": "govee-local-api"},
     "H6167": {"slots": 20, "status": "untested", "name": "2.4m RGBIC TV Backlight", "source": "signalrgb"},
     "H6169": {"slots": 15, "status": "untested", "name": "4.6m RGBIC TV Backlight", "source": "govee-local-api"},
-    "H616D": {"slots": 15, "status": "untested", "name": "2*7.5m RGBIC Outdoor Strip Lights 2", "source": "govee-local-api"},
+    "H616D": {"slots": 15, "status": "tested", "name": "2*7.5m RGBIC Outdoor Strip Lights 2", "source": "hardware", "tested": "2026-11-30, Wi-Fi firmware 1.06.24", "note": "green and blue alternating with segments 11-15 dimmed matched the strip; count from govee-local-api"},
     "H618A": {"slots": 10, "status": "untested", "name": "5m RGBIC Basic Strip Light", "source": "signalrgb"},
     "H618C": {"slots": 12, "status": "untested", "name": "10m RGBIC Basic Strip Light", "source": "signalrgb"},
     "H618E": {"slots": 15, "status": "untested", "name": "2*10m RGBIC Bassic Strip Lights", "source": "govee-local-api"},
