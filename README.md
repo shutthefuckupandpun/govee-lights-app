@@ -1,12 +1,38 @@
 # Govee Lights
 
+> **This is a fork of [SaarthurR/govee-lights-app](https://github.com/SaarthurR/govee-lights-app).** The app was created by Saarth Ranka and its contributors, and nearly all of the work here is theirs. If you find it useful, please star the original.
+>
+> **Changes in this fork** (on the `my-changes` branch):
+> - Dark mode, on by default. Turn it off in Settings.
+> - A segment painter that draws the light as a winding string, like the Govee Home app: tap or swipe to select several segments, then set their color and brightness together.
+> - The H616D marked as tested.
+> - Govee scene lists over 2 MB now load.
+
 Moving, bulb-by-bulb effects and smarter timers for Govee light strips, from your computer or any phone on your Wi-Fi. No cloud, no account.
 
 <img src="docs/desktop.png" width="800" alt="Govee Lights on a computer in dark mode: the light drawn as a string of selectable segments, beside colors and effects">
 
-Wave, shimmer, twinkle, fire, aurora and more in your colors; tap bulbs to paint them; save themes; timers at a time or at sunset; an optional Ask Claude chat ("make it a slow police light"). It also works on a phone ([screenshot](docs/phone.png)): click **Open on phone** and scan the code.
+Wave, shimmer, twinkle, fire, aurora and more in your colors; select segments on a drawing of your light and paint their color and brightness; dark mode; save themes; timers at a time or at sunset; an optional Ask Claude chat ("make it a slow police light"). It also works on a phone ([screenshot](docs/phone.png)): click **Open on phone** and scan the code.
 
-## Install
+## Install this fork
+
+The commands under **Install the original app** below, and the `ghcr.io` Docker image, install the **original** app without this fork's changes.
+
+To run this fork, build it with Docker (Linux):
+
+```sh
+git clone -b my-changes https://github.com/shutthefuckupandpun/govee-lights-app.git
+cd govee-lights-app
+docker build -t govee-lights-fork .
+docker run -d --name govee-lights --restart unless-stopped --network host \
+  -e TZ=America/New_York -v govee-lights:/data govee-lights-fork
+```
+
+Then open `http://<this computer's IP>:8765` and turn on LAN Control for each light in the Govee Home app. Set `TZ` to your own time zone. This fork does not update itself in Docker.
+
+**Problems:** the app's **Report a problem** link goes to the original author. Before reporting there, check that the problem also happens in the original app.
+
+## Install the original app
 
 You need Python 3.10 or newer, and a computer that stays on while your timers should run.
 
