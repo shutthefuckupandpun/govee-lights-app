@@ -2,7 +2,7 @@
 
 Moving, bulb-by-bulb effects and smarter timers for Govee light strips, from your computer or any phone on your Wi-Fi. No cloud, no account.
 
-<img src="docs/desktop.png" width="800" alt="Govee Lights on a computer: Control, Themes, Scenes, Schedule and Settings tabs over the live bulbs, Ask Claude, colors and effects">
+<img src="docs/desktop.png" width="800" alt="Govee Lights on a computer in dark mode: the light drawn as a string of selectable segments, beside colors and effects">
 
 Wave, shimmer, twinkle, fire, aurora and more in your colors; tap bulbs to paint them; save themes; timers at a time or at sunset; an optional Ask Claude chat ("make it a slow police light"). It also works on a phone ([screenshot](docs/phone.png)): click **Open on phone** and scan the code.
 
