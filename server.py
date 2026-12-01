@@ -71,9 +71,55 @@ PRESETS = [
     ("Candy cane", {"effect": "chase", "colors": [[255, 20, 20], SILVER], "speed": 0.6, "amount": 0.3}),
     ("Ocean", {"effect": "smoothwave", "colors": [[20, 80, 255], [0, 200, 200]], "speed": 0.6, "amount": 0.5}),
     ("Rainbow", {"effect": "rainbow", "colors": [SILVER], "speed": 1, "amount": 0.5}),
-    ("Rainbow march", {"effect": "march", "colors": [[255, 0, 0], [255, 120, 0], [255, 220, 0], [0, 200, 0], [0, 80, 255], [75, 0, 200], [160, 0, 255]], "speed": 1, "amount": 0.5}),
+    ("Rainbow march", {"effect": "march", "colors": [[255, 0, 0], [255, 120, 0], [255, 220, 0], [0, 200, 0], [0, 80, 255], [160, 0, 255]], "speed": 1, "amount": 0.5}),
 ]
-BUILTIN = dict(PRESETS)
+def preset(name, effect, colors, speed=1.0, amount=0.5):
+    return name, {"effect": effect, "colors": [list(bytes.fromhex(c)) for c in colors.split()], "speed": speed, "amount": amount}
+
+
+# Shown on the Themes page under their group name. Names must be unique; timers refer to them by name.
+PRESET_GROUPS = [
+    ("Presets", PRESETS),
+    ("Holidays", [
+        preset("Christmas twinkle", "twinkle", "005014 ff0000 ffbe50 ffffff", 0.6, 0.7),
+        preset("Vintage bulbs", "march", "ff1e00 ff9600 00a028 1e50ff ffc850", 0.2),
+        preset("North Pole", "comet", "001446 ffffff 78d2ff", 0.4, 0.5),
+        preset("Hanukkah", "smoothwave", "0032ff 0032ff ffffff", 0.3, 0.4),
+        preset("New Year's Eve", "twinkle", "140a28 ffc832 ffffff c878ff", 1.4, 0.9),
+        preset("Valentine", "breathe", "ff0028 ff2878 ff96aa", 0.7),
+        preset("St. Patrick's", "chase", "00b428 82ff00 ffb400", 0.4, 0.3),
+        preset("Easter pastels", "smoothwave", "ff96b4 aa8cff 78dcc8 ffe678", 0.3, 0.3),
+        preset("Fourth of July", "chase", "ff0000 ffffff 0028ff", 0.5, 0.3),
+        preset("Halloween", "wave", "ff5a00 6e00c8 32c800", 0.4, 0.3),
+        preset("Harvest", "shimmer", "ff5000 b41e00 ffa000 783c00", 0.5, 0.4),
+    ]),
+    ("Nature", [
+        preset("Northern lights", "aurora", "00ff78 00c8b4 2850ff 8c28ff 00ff78", 0.4, 0.4),
+        preset("Sunset glow", "smoothwave", "ff2800 ff7800 ff1e50 780078", 0.2, 0.2),
+        preset("Deep sea", "aurora", "000a50 0050c8 00b4a0 001478", 0.3, 0.3),
+        preset("Forest canopy", "shimmer", "006414 28a000 8cc800 003c1e", 0.3, 0.5),
+        preset("Fireflies", "twinkle", "001404 c8ff00 ffc800", 0.4, 0.3),
+        preset("Thunderstorm", "twinkle", "050a28 ffffff 7896ff", 2.2, 0.2),
+        preset("Lava flow", "aurora", "3c0000 ff1400 ff7800 780000", 0.3, 0.6),
+        preset("Cherry blossom", "shimmer", "ff5078 ff96b4 ffdcdc ff3c8c", 0.4, 0.4),
+    ]),
+    ("Cozy & calm", [
+        preset("Candlelight", "fire", "ff5000 ff8c14 ffaa32", 0.25, 0.4),
+        preset("Dying embers", "fire", "280000 b41400 ff5000", 0.15, 0.9),
+        preset("Moonlight", "breathe", "6482c8 8ca0dc", 0.25),
+        preset("Lavender dusk", "smoothwave", "7828c8 b464ff 3c28a0 ff64b4", 0.15, 0.2),
+        preset("Slow breathing", "breathe", "00a0a0", 0.4),
+        preset("Movie night", "solid", "140050"),
+    ]),
+    ("Party", [
+        preset("Neon nights", "chase", "ff008c 00f0ff 8c00ff", 0.8, 0.35),
+        preset("Synthwave", "smoothwave", "ff0096 780aff 00c8ff", 0.7, 0.35),
+        preset("Disco", "twinkle", "0a0014 ff0050 00ff78 0078ff ffdc00", 2.0, 1.0),
+        preset("Tropical", "march", "ff3c64 ff9600 ffe600 00dc96 00b4ff", 0.6),
+        preset("Meteor shower", "comet", "05001e ffffff ff7800 00c8ff", 1.3, 0.8),
+    ]),
+]
+BUILTIN = dict(item for _, items in PRESET_GROUPS for item in items)
 MAX_BODY, MAX_THEMES, MAX_NAME = 65536, 60, 30
 
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -1453,7 +1499,7 @@ def clip(p):
 
 
 def previews():
-    return {"groups": [["Presets", [[n, p, clip(p)] for n, p in PRESETS]]],
+    return {"groups": [[title, [[n, p, clip(p)] for n, p in items]] for title, items in PRESET_GROUPS],
             "effects": {e: clip({"effect": e}) for e in EFFECTS if e not in ("paint", "custom")}}
 
 

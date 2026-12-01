@@ -7,6 +7,8 @@
 > - A segment painter that draws the light as a winding string, like the Govee Home app: tap or swipe to select several segments, then set their color and brightness together.
 > - The H616D marked as tested.
 > - Govee scene lists over 2 MB now load.
+> - 30 more theme presets, grouped as Holidays, Nature, Cozy & calm and Party.
+> - The Rainbow march preset works again (it had one color more than the app allows).
 
 Moving, bulb-by-bulb effects and smarter timers for Govee light strips, from your computer or any phone on your Wi-Fi. No cloud, no account.
 
