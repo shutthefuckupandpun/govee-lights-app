@@ -133,6 +133,10 @@ rates = [0.6 + random.Random(i + 99).random() * 0.8 for i in range(N)]
 themes = {}  # the user's own saved looks: name -> settings
 schedule = {}  # per light: {"use": False = Govee timers instead, "timers": [{"id", "time": "HH:MM" / "sunset" / "sunset-15", "action": "on"/"off", "days": [0=Mon .. 6=Sun], "enabled", "theme"?}]}
 MAX_TIMERS = 10
+# Cycle through looks: every `every` minutes the next item (a saved theme or preset, or an effect in the light's own colors) plays.
+rotation = {"on": False, "target": "all", "every": 60, "items": []}  # items: [{"kind": "theme" | "effect", "name"}]
+rot_run = {"index": -1, "next": 0.0}  # where the cycle is; not saved, a restart waits one interval before the next change
+MAX_ROTATION = 12
 location = None  # [lat, lon] for sunset, set from the browser or typed in
 ask_lock = threading.Lock()
 PORT = int(os.environ.get("PORT", 8765))
@@ -638,6 +642,7 @@ def save():
     data["_lights"] = lights
     data["_themes"] = themes
     data["_schedule"] = schedule
+    data["_rotation"] = rotation
     data["_location"] = location
     data["_govee_key"] = govee_key
     data["_outside"] = outside
@@ -729,6 +734,12 @@ def load():
                 raise ValueError("Invalid saved theme")
             themes[str(name)[:40]] = clean(p)
         except (ValueError, TypeError, OverflowError):
+            bad = True
+    if data.get("_rotation") is not None:
+        try:
+            rotation.update(clean_rotation(data["_rotation"]))
+            rot_run["next"] = time.time() + rotation["every"] * 60
+        except (ValueError, TypeError, AttributeError):
             bad = True
     for k in st:
         if k not in data or not isinstance(data[k], dict):
@@ -1075,6 +1086,90 @@ def schedule_loop():
         now = dt.datetime.now()
         schedule_tick(last, now)
         last = now
+
+
+def clean_rotation(b):
+    """Validate the cycle settings from the page or the state file."""
+    if not isinstance(b, dict):
+        raise ValueError("Send the cycle settings as an object.")
+    on, every, target, items = b.get("on"), b.get("every"), b.get("target"), b.get("items")
+    if type(on) is not bool:
+        raise ValueError("Cycling must be on or off.")
+    if type(every) is not int or not 1 <= every <= 1440:
+        raise ValueError("Change every 1 minute to 24 hours.")
+    if target != "all" and target not in lights:
+        raise ValueError("That light no longer exists.")
+    if not isinstance(items, list) or len(items) > MAX_ROTATION:
+        raise ValueError(f"Pick up to {MAX_ROTATION} looks.")
+    clean_items = []
+    for i in items:
+        kind, name = (i.get("kind"), i.get("name")) if isinstance(i, dict) else (None, None)
+        if kind == "theme" and isinstance(name, str) and (name in themes or name in BUILTIN):
+            pass
+        elif kind == "effect" and name in EFFECTS and name not in ("paint", "custom"):
+            pass
+        else:
+            raise ValueError("One of the looks no longer exists. Remove it from the list.")
+        clean_items.append({"kind": kind, "name": name})
+    if on and len(clean_items) < 2:
+        raise ValueError("Add at least two looks to cycle through.")
+    return {"on": on, "target": target, "every": every, "items": clean_items}
+
+
+def rotation_settings(item):
+    """What an item plays, or None if it is gone (a deleted theme)."""
+    if item["kind"] == "effect":
+        return {"effect": item["name"]}  # keeps the light's colors, speed and amount
+    p = themes.get(item["name"]) or BUILTIN.get(item["name"])
+    return {k: v for k, v in p.items() if k != "on"} if p else None
+
+
+def rotation_tick(now=None):
+    """Play the next look when the interval is up. Lights that are off, or that something else is controlling, are left alone."""
+    now = time.time() if now is None else now
+    with lock:
+        if not rotation["on"] or len(rotation["items"]) < 2 or now < rot_run["next"]:
+            return
+        rot_run["next"] = now + rotation["every"] * 60
+        items = rotation["items"]
+        for _ in items:  # skip looks that no longer exist
+            rot_run["index"] = (rot_run["index"] + 1) % len(items)
+            p = rotation_settings(items[rot_run["index"]])
+            if p:
+                break
+        else:
+            return
+        keys = [k for k in (list(st) if rotation["target"] == "all" else [rotation["target"]]) if k in st and st[k]["on"] and k not in paused]
+    for k in keys:
+        try:
+            push(k, dict(p), remember=False)
+        except (OSError, ValueError) as e:
+            st[k]["error"] = f"cycle: {e}"
+
+
+def rotation_loop():
+    while True:
+        time.sleep(5)
+        try:
+            rotation_tick()
+        except Exception as e:  # keep cycling after one bad step
+            print("cycle error:", repr(e))
+
+
+def rotation_view():
+    with lock:
+        items = rotation["items"]
+        shown = items[rot_run["index"]] if rotation["on"] and 0 <= rot_run["index"] < len(items) else None
+        return dict(rotation, now=shown, next_in=max(0, int(rot_run["next"] - time.time())) if rotation["on"] else None)
+
+
+def save_rotation(b):
+    new = clean_rotation(b)
+    with lock:
+        rotation.update(new)
+        rot_run.update(index=-1, next=0.0)  # start from the first look right away
+        if not save():
+            raise ValueError("Could not save. Check the saved-state file is writable.")
 
 
 def rediscover_loop():
@@ -1927,6 +2022,8 @@ class H(BaseHTTPRequestHandler):
             return self.reply(200, chat_view())
         if self.path == "/api/themes":
             return self.reply(200, theme_list())
+        if self.path == "/api/rotation":
+            return self.reply(200, rotation_view())
         if self.path.split("?")[0] == "/api/state":
             show = parse_qs(urlparse(self.path).query).get("light", ["all"])[0]  # the page polls 25x/s: send only the shown light's bulbs
             saved = list(lights.items())
@@ -2063,6 +2160,9 @@ class H(BaseHTTPRequestHandler):
                     chat["turns"] = (chat["turns"] + [[text[:500], say, changed]])[-CHAT_TURNS:]
                     chat["at"] = time.time()
                 return self.reply(200, {"say": say, "changed": changed} | chat_view())
+            if self.path == "/api/rotation":
+                save_rotation(body)
+                return self.reply(200, rotation_view())
             keys = list(lights) if body.get("light") == "all" else [body.get("light")]
             if not keys or any(k not in st for k in keys):
                 return self.reply(400, {"error": "That light was removed. Reload the page." if lights else "Set up a light first."})
@@ -2149,6 +2249,7 @@ if __name__ == "__main__":
     threading.Thread(target=streamer, daemon=True).start()
     threading.Thread(target=rediscover_loop, daemon=True).start()
     threading.Thread(target=schedule_loop, daemon=True).start()
+    threading.Thread(target=rotation_loop, daemon=True).start()
     threading.Thread(target=status_loop, daemon=True).start()
     print(f"Govee app: http://localhost:{PORT}   phone (same Wi-Fi): {PHONE}" + ("   DRY RUN, lights untouched" if DRY else "") + "   Ctrl+C to stop.")
     Server(("0.0.0.0", PORT), H).serve_forever()

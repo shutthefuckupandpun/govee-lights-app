@@ -9,6 +9,8 @@
 > - Govee scene lists over 2 MB now load.
 > - 30 more theme presets, grouped as Holidays, Nature, Cozy & calm and Party.
 > - The Rainbow march preset works again (it had one color more than the app allows).
+> - Cycle looks: on the Schedule tab, play a list of themes, presets or effects in turn, changing every minute to 24 hours.
+> - A Save as theme button on the Live card, so it is on every tab.
 
 Moving, bulb-by-bulb effects and smarter timers for Govee light strips, from your computer or any phone on your Wi-Fi. No cloud, no account.
 

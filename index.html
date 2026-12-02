@@ -149,6 +149,10 @@
   .paintrow .sw.custom input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
   .paintrow .sw.custom:focus-within { outline:2px solid var(--ink); outline-offset:2px; }
   .paintbar .off-sel { opacity:.4; pointer-events:none; }
+  .rotitem { display:flex; align-items:center; gap:2px; min-height:48px; border-top:1px solid var(--line); }
+  .rotitem:first-child { border-top:0; }
+  .rotitem span { flex:1; min-width:0; overflow-wrap:anywhere; }
+  #rotItems { margin-top:8px; }
   .strip { margin-top:14px; }
   .strip svg { display:block; width:100%; height:auto; touch-action:pan-y; -webkit-user-select:none; user-select:none; }
   .seg-g { cursor:pointer; outline:none; }
@@ -574,7 +578,10 @@
   <div class="card" id="liveCard">
     <div class="head">
       <h2>Live</h2>
-      <button class="linkbtn" id="undo" onclick="undo()" title="Go back to the last look" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
+      <span class="row" style="gap:2px;flex-wrap:nowrap">
+        <button class="linkbtn" id="saveNow" onclick="saveTheme()" title="Keep what the light is doing now as a theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>Save as theme</button>
+        <button class="linkbtn" id="undo" onclick="undo()" title="Go back to the last look" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
+      </span>
     </div>
     <div class="alert" id="alert" role="alert" hidden><span id="alertText"></span><button class="btn" id="alertFix" onclick="reconnect(this)">Reconnect</button></div>
     <p class="hint" id="allNote" style="margin:0 0 4px" hidden></p>
@@ -668,6 +675,23 @@
   </section>
 
   <section data-page="schedule" hidden>
+  <div class="card" id="rotCard">
+    <h2>Cycle looks <span class="sub" id="rotFor"></span></h2>
+    <label class="setrow" for="rotOn"><span>Cycle through looks<small id="rotNote">Plays each look below in turn, then starts over.</small></span><button class="power" id="rotOn" aria-pressed="false"></button></label>
+    <div id="rotBody">
+      <div class="row" style="margin-top:6px;align-items:flex-end">
+        <label class="grow small" style="min-width:90px">Change every<input class="field" id="rotEvery" type="number" min="1" max="1440" inputmode="numeric"></label>
+        <label class="grow small" style="min-width:110px">&nbsp;<select class="field" id="rotUnit"><option value="1">minutes</option><option value="60">hours</option></select></label>
+        <label class="grow small" style="min-width:140px">Lights<select class="field" id="rotTarget"></select></label>
+      </div>
+      <div id="rotItems"></div>
+      <div class="row" style="margin-top:8px;flex-wrap:nowrap">
+        <select class="field" id="rotAdd" aria-label="Look to add"></select>
+        <button class="btn" id="rotAddBtn">Add</button>
+      </div>
+      <p class="hint">An <b>effect</b> uses the light’s current colors. Themes and presets bring their own. Lights that are off are left alone.</p>
+    </div>
+  </div>
   <div class="card">
     <h2>Schedule <span class="sub" id="schedFor"></span></h2>
     <label class="setrow" for="useSched"><span>Use this app's schedule</span><button class="power" id="useSched" aria-describedby="schedOffNote"></button></label>
@@ -992,6 +1016,68 @@ function drawTimers() {
   const full = keys.some(k => (sched[k] || {timers: []}).timers.length >= 10);
   $('addTimer').disabled = full || !ids().length; $('timerCap').hidden = !full;
 }
+// cycle looks: every N minutes the next look in the list plays
+let rot = null, rotKey = '';
+const rotLabel = i => i.kind === 'effect' ? `${NAMES[i.name] || i.name} · current colors` : i.name;
+async function saveRotation(change) {
+  const next = {on: rot.on, target: rot.target, every: rot.every, items: rot.items, ...change};
+  if (next.on && next.items.length < 2) { if (change.on) toast('Add at least two looks first.', true); next.on = false; }
+  try {
+    const r = await fetch('/api/rotation', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(next)});
+    const j = await r.json();
+    if (j.error) toast(j.error, true); else { rot = j; if (change.on) toast(next.on ? 'Cycling started' : 'Cycling stopped'); }
+  } catch (e) { toast(OFFLINE, true); }
+  drawRotation();
+}
+async function loadRotation() {
+  try { rot = await (await fetch('/api/rotation')).json(); drawRotation(); } catch (e) {}
+}
+function drawRotation() {
+  if (!rot) return;
+  $('rotOn').classList.toggle('on', rot.on); $('rotOn').setAttribute('aria-pressed', rot.on);
+  $('rotBody').style.opacity = rot.on ? '' : '.8';
+  $('rotNote').textContent = !rot.on ? 'Plays each look below in turn, then starts over.'
+    : rot.now ? `Now: ${rotLabel(rot.now)} · next change in ${rot.next_in >= 3600 ? Math.round(rot.next_in / 360) / 10 + ' h' : Math.max(1, Math.round(rot.next_in / 60)) + ' min'}` : 'Starting…';
+  const choices = [['all', 'All lights'], ...ids().map(k => [k, nameOf(k)])];
+  const key = JSON.stringify([rot.target, rot.every, rot.items, choices, lookNames, ids().length]);
+  if (key === rotKey) return;
+  rotKey = key;
+  if (document.activeElement !== $('rotEvery')) {
+    const hours = rot.every % 60 === 0;
+    $('rotUnit').value = hours ? '60' : '1'; $('rotEvery').value = hours ? rot.every / 60 : rot.every;
+  }
+  $('rotTarget').replaceChildren(...choices.map(([v, t]) => new Option(t, v))); $('rotTarget').value = rot.target;
+  $('rotFor').textContent = '';
+  const list = rot.items.map((i, n) => {
+    const row = document.createElement('div'); row.className = 'rotitem';
+    const name = document.createElement('span'); name.textContent = `${n + 1}. ${rotLabel(i)}` + (i.kind === 'theme' && !hasLook(i.name) ? ' (deleted)' : '');
+    const btn = (text, label, to) => { const b = document.createElement('button'); b.className = 'linkbtn'; b.textContent = text; b.setAttribute('aria-label', `${label} ${rotLabel(i)}`); b.onclick = to; return b; };
+    const move = d => () => { const items = [...rot.items]; const [x] = items.splice(n, 1); items.splice(n + d, 0, x); saveRotation({items}); };
+    row.append(name, ...(n > 0 ? [btn('↑', 'Move up', move(-1))] : []), ...(n < rot.items.length - 1 ? [btn('↓', 'Move down', move(1))] : []),
+      btn('✕', 'Remove', () => saveRotation({items: rot.items.filter((_, j) => j !== n)})));
+    return row;
+  });
+  $('rotItems').replaceChildren(...list);
+  if (!list.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'No looks yet. Add at least two.'; $('rotItems').append(p); }
+  const group = (label, opts) => { const g = document.createElement('optgroup'); g.label = label; opts.forEach(([v, t]) => g.append(new Option(t, v))); return g; };
+  $('rotAdd').replaceChildren(
+    group('Effects (current colors)', Object.entries(NAMES).map(([e, t]) => ['effect:' + e, t])),
+    ...(lookNames.themes.length ? [group('My themes', lookNames.themes.map(n => ['theme:' + n, n]))] : []),
+    group('Presets', lookNames.presets.map(n => ['theme:' + n, n])));
+  $('rotAddBtn').disabled = rot.items.length >= 12;
+}
+$('rotOn').onclick = () => saveRotation({on: !rot.on});
+$('rotTarget').onchange = e => saveRotation({target: e.target.value});
+const rotMinutes = () => Math.round(+$('rotEvery').value * +$('rotUnit').value);
+for (const id of ['rotEvery', 'rotUnit']) $(id).onchange = () => {
+  const m = rotMinutes();
+  if (!(m >= 1 && m <= 1440)) { toast('Choose between 1 minute and 24 hours.', true); rotKey = ''; return drawRotation(); }
+  saveRotation({every: m});
+};
+$('rotAddBtn').onclick = () => {
+  const v = $('rotAdd').value, at = v.indexOf(':'), item = {kind: v.slice(0, at), name: v.slice(at + 1)};
+  saveRotation({items: [...rot.items, item]});
+};
 let schedKey = '';
 async function loadSchedule() {
   try {
@@ -1509,6 +1595,7 @@ function showPage(p) {
   document.querySelectorAll('#pages button').forEach(b => { const on = b.dataset.p === p; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   try { localStorage.page = p; } catch (_) {}
   if (p === 'schedule' || p === 'settings') loadSchedule();
+  if (p === 'schedule') loadRotation();
   if (p === 'themes') loadGoveeScenes();
   if (p === 'scenes') loadOnlightScenes();
 }
@@ -1865,6 +1952,7 @@ async function poll() {
 }
 function refreshLists() {  // other phones and Claude change these too; each redraws only when its data changed
   if (page === 'schedule' || page === 'settings') loadSchedule();
+  if (page === 'schedule') loadRotation();
   if (page !== 'control') loadThemes().catch(() => {});  // the timer sheet lists themes too
   if (!$('askCard').hidden) fetch('/api/chat').then(r => r.json()).then(drawChat).catch(() => {});
 }
