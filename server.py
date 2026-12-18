@@ -54,7 +54,7 @@ BASIC = MODELS["H6008"]
 FPS = 12
 HISTORY = 30
 EFFECTS = ("wave", "smoothwave", "shimmer", "twinkle", "comet", "fire", "aurora",
-           "solid", "pattern", "chase", "march", "breathe", "rainbow", "paint", "custom")
+           "solid", "pattern", "chase", "march", "breathe", "rainbow", "runner", "paint", "custom")
 KEYS = ("effect", "colors", "speed", "amount", "brightness", "on", "bulbs", "levels", "animation", "scene", "kelvin")  # levels: painted looks only, % per bulb
 DEFAULT = {"effect": "wave", "colors": [[255, 200, 80], [255, 255, 255]], "speed": 1.0, "amount": 0.3,
            "brightness": 100, "on": True, "bulbs": None, "levels": None, "animation": None, "scene": None, "kelvin": 2700}
@@ -71,6 +71,7 @@ PRESETS = [
     ("Candy cane", {"effect": "chase", "colors": [[255, 20, 20], SILVER], "speed": 0.6, "amount": 0.3}),
     ("Ocean", {"effect": "smoothwave", "colors": [[20, 80, 255], [0, 200, 200]], "speed": 0.6, "amount": 0.5}),
     ("Rainbow", {"effect": "rainbow", "colors": [SILVER], "speed": 1, "amount": 0.5}),
+    ("Single runner", {"effect": "runner", "colors": [GOLD], "speed": 1}),  # one lit bulb travels end to end, one lap per 2 s
     ("Rainbow march", {"effect": "march", "colors": [[255, 0, 0], [255, 120, 0], [255, 220, 0], [0, 200, 0], [0, 80, 255], [160, 0, 255]], "speed": 1, "amount": 0.5}),
 ]
 def preset(name, effect, colors, speed=1.0, amount=0.5):
@@ -363,8 +364,10 @@ def scenes_for_light(dev):
     catalogs = [scene_catalog(lights[k]["sku"]) for k in keys]
     # All offers only names every selected SKU can play, with each SKU's own bytes.
     common = set.intersection(*[{s["name"] for c in cat["categories"] for s in c["scenes"]} for cat in catalogs])
+    # Palettes for the scene previews: the colors each scene uses, in order. The motion itself stays on the light.
+    palettes = {s["name"]: scene_palette(s["param"]) for c in catalogs[0]["categories"] for s in c["scenes"] if s["name"] in common}
     return {"categories": [{"name": c["name"], "scenes": [s["name"] for s in c["scenes"] if s["name"] in common]} for c in catalogs[0]["categories"]],
-            "offline": any(cat["offline"] for cat in catalogs)}
+            "offline": any(cat["offline"] for cat in catalogs), "palettes": palettes}
 
 
 def play_scene(keys, name, *, remember=True, persist=True):
@@ -398,15 +401,29 @@ def play_scene(keys, name, *, remember=True, persist=True):
 def scene_palette(param):
     """A scene's RGB colors, in order (H805D block layout; all catalog scenes fit it). [] if the bytes don't fit."""
     try:
-        raw, pos, out = base64.b64decode(param), 1, []
+        raw = base64.b64decode(param)
+    except (ValueError, TypeError):
+        return []
+    try:
+        pos, out = 1, []
         for _ in range(raw[0]):
             start = pos + 1
             pos = start + raw[pos]
             c = start + 7 + 6 * raw[start + 5]
             out += [list(raw[i:i + 3]) for i in range(c + 3, c + 3 + 3 * raw[c + 2], 3)]
-        return [] if pos != len(raw) else [c for i, c in enumerate(out) if c not in out[:i]]
-    except (ValueError, TypeError, IndexError):
+        if pos == len(raw):
+            return [c for i, c in enumerate(out) if c not in out[:i]]
+    except (TypeError, IndexError):
+        pass
+    return short_palette(raw)  # not the block layout: try the short one
+
+
+def short_palette(raw):
+    """Short scenes (e.g. Sweet, 20 bytes) are a 2-byte header and then RGB triples. Only used when the block layout doesn't fit."""
+    if not (5 <= len(raw) <= 32 and (len(raw) - 2) % 3 == 0):
         return []
+    colors = [list(raw[i:i + 3]) for i in range(2, len(raw), 3)]
+    return [c for i, c in enumerate(colors) if c not in colors[:i]]
 
 
 def scene_frame(key):
@@ -570,6 +587,9 @@ def render(p, t, n=N):
     if e == "march":  # the colors in order, one per bulb, all stepping one bulb along at a time
         step = int(t * sp * 4)
         return [cs[(i - step) % len(cs)] for i in range(n)]
+    if e == "runner":  # a single lit bulb travels from one end to the other; one lap every 2 s at speed 1
+        k = int((t * sp / 2) % 1 * n)
+        return [c0 if i == k else [0, 0, 0] for i in range(n)]
     if e == "breathe":
         k = 0.15 + 0.85 * (math.sin(t * sp * 1.5) + 1) / 2
         return [scale(cs[i % len(cs)], k) for i in range(n)]
@@ -1593,6 +1613,18 @@ def clip(p):
     return [[[int(v) for v in c] for c in render(p, f / 12, 24)] for f in range(36)]
 
 
+def sync_preview(s):
+    """The look a light is showing now, for the Sync picker's animation: power and brightness applied, scenes shown as solid."""
+    if not s.get("on"):
+        return {"effect": "solid", "colors": [[0, 0, 0]]}
+    p = {k: v for k, v in look(s).items() if v is not None}
+    if p.get("effect") == "scene":
+        p["effect"] = "solid"
+    b = p.get("brightness", 100) / 100
+    p["colors"] = [scale(c, b) for c in (p.get("colors") or [SILVER])]
+    return p
+
+
 def previews():
     return {"groups": [[title, [[n, p, clip(p)] for n, p in items]] for title, items in PRESET_GROUPS],
             "effects": {e: clip({"effect": e}) for e in EFFECTS if e not in ("paint", "custom")}}
@@ -2035,6 +2067,10 @@ class H(BaseHTTPRequestHandler):
                                     "lan": {"asked": lan_open(), "allowed": allowed, "fallback": allowed is False and fallback_app()}})
         if self.path == "/api/previews":
             return self.reply(200, PREVIEWS)
+        if self.path == "/api/sync-previews":  # each light's current look, animated the way the light shows it
+            with lock:
+                looks = {k: sync_preview(s) for k, s in st.items()}
+            return self.reply(200, {k: clip(p) for k, p in looks.items()})
         if self.path.split("?")[0] in ("/", "/index.html"):
             return self.reply(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
         if self.path.split("?")[0] == "/vendor/color-controls.js":
@@ -2163,6 +2199,18 @@ class H(BaseHTTPRequestHandler):
             if self.path == "/api/rotation":
                 save_rotation(body)
                 return self.reply(200, rotation_view())
+            if self.path == "/api/sync":  # {"from": light, "to": light or "all"}: copy one light's look to others
+                with lock:
+                    src, dst = body.get("from"), body.get("to")
+                    if src not in st:
+                        raise ValueError("Pick a light to copy from.")
+                    targets = [k for k in st if k != src] if dst == "all" else [dst]
+                    if not targets or any(k not in st or k == src for k in targets):
+                        raise ValueError("Pick a different light to copy to.")
+                    look_now = {f: v for f, v in look(st[src]).items() if v is not None}
+                    for k in targets:
+                        push(k, dict(look_now))
+                return self.reply(200, {"ok": True})
             keys = list(lights) if body.get("light") == "all" else [body.get("light")]
             if not keys or any(k not in st for k in keys):
                 return self.reply(400, {"error": "That light was removed. Reload the page." if lights else "Set up a light first."})

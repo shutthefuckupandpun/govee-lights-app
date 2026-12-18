@@ -255,6 +255,17 @@
   .tile.on { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); }
   .tile canvas { width:100%; height:26px; display:block; border-radius:6px; background:#141414; margin-bottom:8px; }
   .tile span { font-size:14px; font-weight:500; }
+  /* scene previews sit in a .tabs row, whose button rules would squeeze the preview: undo them, and give each card its own edge and shadow */
+  .tabs button.tabbtn { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:1px; padding-top:5px; padding-bottom:5px; line-height:1.15; }
+  .tabbtn .pw { font-size:11px; font-weight:600; letter-spacing:.02em; }
+  .tabbtn .pw.on { color:#1f9d55; }
+  .tabbtn .pw.off { color:#e03b3b; }
+  .tabs.scenegrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:10px; }
+  .tabs button.tile { display:block; width:100%; min-height:0; max-width:none; padding:10px; white-space:normal; overflow:visible; font-size:14px; background:#fff; border:1px solid #b5b1a8; box-shadow:0 3px 8px rgba(0,0,0,.18), 0 1px 2px rgba(0,0,0,.12); }
+  .tabs button.tile span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tabs button.tile.on { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink), 0 3px 8px rgba(0,0,0,.18); }
+  :root:not([data-theme=light]) .tabs button.tile { background:#2b2e36; border:1px solid #6b707c; box-shadow:0 0 0 1px rgba(255,255,255,.04), 0 6px 16px rgba(0,0,0,.7); }
+  :root:not([data-theme=light]) .tabs button.tile.on { border-color:#f2f2f2; box-shadow:inset 0 0 0 1px #f2f2f2, 0 6px 16px rgba(0,0,0,.7); }
   .group-title { font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.07em; color:var(--mute); margin:0 0 12px; }
   .group + .group { margin-top:18px; }
   .wrap { display:flex; flex-direction:column; }
@@ -334,12 +345,19 @@
   .scanning { animation:pulse 1.6s ease-in-out infinite; }
   #qrBox { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:center; justify-content:center; padding:16px; z-index:9; }
   #qrBox.on { display:flex; }
+  #syncBox { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:center; justify-content:center; padding:16px; z-index:9; }
+  #syncBox.on { display:flex; }
+  #syncBox .card { max-width:420px; width:100%; padding:20px; }
+  #syncBox h2 { font-size:17px; font-weight:600; text-transform:none; letter-spacing:-.01em; color:var(--ink); }
+  #syncLights { display:flex; gap:12px; margin:12px 0 4px; }
+  .synclight { flex:1; border:1px solid var(--line, #ddd); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:6px; }
+  .syncshow { width:100%; height:26px; border-radius:6px; background:#0b0b0b; }
   #qrBox .card { text-align:center; max-width:320px; width:100%; padding:20px; }
   #qrBox h2 { font-size:17px; font-weight:600; text-transform:none; letter-spacing:-.01em; color:var(--ink); }
   #qr { display:flex; justify-content:center; margin:8px 0 12px; }
   #qrLink { font-size:15px; word-break:break-all; color:var(--ink); }
   /* feel: press, hover, fades */
-  button, .btn, .chip, .tile, .sw, .slot, input[type=color] { transition-property:scale, background-color, border-color, box-shadow, color; transition-duration:150ms; transition-timing-function:ease-out; }
+  button, .btn, .chip, .tile, .sw, .slot, input[type=color] { touch-action:manipulation; transition-property:scale, background-color, border-color, box-shadow, color; transition-duration:150ms; transition-timing-function:ease-out; }
   button:not(:disabled):active, input[type=color]:active { scale:.96; }
   .btn.dark:disabled { opacity:1; background:var(--soft); color:var(--mute); border-color:var(--soft); }
   button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
@@ -473,10 +491,20 @@
     <button class="linkbtn" id="addLights" onclick="addLights()" title="Add, rename or forget lights, or reconnect them">Manage lights</button>
     <div class="head-right">
     <div class="tabs" id="tabs" role="tablist" aria-label="Light" hidden></div>
+    <button class="btn" id="syncOpen" onclick="openSync()" title="Copy one light’s look to another" hidden>Sync</button>
     <button class="btn" onclick="showQR()">Open on phone</button>
     </div>
   </header>
   <div id="toast" role="status" aria-live="polite"></div>
+  <div id="syncBox" role="dialog" aria-modal="true" aria-label="Sync lights" onclick="if(event.target===this)hideSync()">
+    <div class="card">
+      <h2 tabindex="-1">Sync lights</h2>
+      <p class="hint">Copies the look (color, effect, speed, brightness and power) from one light to another.</p>
+      <div id="syncLights"></div>
+      <div id="syncPairs"></div>
+      <button class="btn" style="margin-top:12px;width:100%" onclick="hideSync()">Cancel</button>
+    </div>
+  </div>
   <div id="qrBox" role="dialog" aria-modal="true" aria-label="Open on phone" onclick="if(event.target===this)hideQR()">
     <div class="card">
       <h2 tabindex="-1">Scan with your phone camera</h2>
@@ -580,6 +608,7 @@
       <h2>Live</h2>
       <span class="row" style="gap:2px;flex-wrap:nowrap">
         <button class="linkbtn" id="saveNow" onclick="saveTheme()" title="Keep what the light is doing now as a theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>Save as theme</button>
+        <button class="linkbtn" id="syncAll" onclick="syncAll()" title="Copy this light’s look to every other light" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg>Sync to all</button>
         <button class="linkbtn" id="undo" onclick="undo()" title="Go back to the last look" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
       </span>
     </div>
@@ -666,6 +695,7 @@
     <div class="card">
       <h2>Scenes</h2>
       <p class="hint">These play on the light itself, so they keep going when this computer is off.</p>
+      <p class="hint">Scene previews show only each scene’s colors, not how it moves or its speed. Tap a scene to see it on the light.</p>
       <p class="hint" id="sceneStatus" role="status"></p>
       <button class="linkbtn fav" id="favBtn" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.3-4.9-2.7-4.9 2.7 1.1-5.3-4-3.7 5.4-.6z"/></svg><span></span></button>
       <div id="sceneFavs" hidden><h3>Favorites</h3><div class="tabs" id="sceneFavRow"></div></div>
@@ -789,7 +819,7 @@ let N = 0, light = '', state = null, sel = new Set(), last = null, clips = [];
 const $ = id => document.getElementById(id);
 const hex = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
 const toHex = c => '#' + c.map(x => Math.round(x).toString(16).padStart(2,'0')).join('');
-const NAMES = {wave:'Wave', smoothwave:'Smooth wave', shimmer:'Shimmer', twinkle:'Twinkle', comet:'Comet', fire:'Fire', aurora:'Aurora', solid:'Solid', pattern:'Pattern', chase:'Chase', march:'March', breathe:'Breathe', rainbow:'Rainbow'};
+const NAMES = {wave:'Wave', smoothwave:'Smooth wave', shimmer:'Shimmer', twinkle:'Twinkle', comet:'Comet', fire:'Fire', aurora:'Aurora', solid:'Solid', pattern:'Pattern', chase:'Chase', march:'March', breathe:'Breathe', rainbow:'Rainbow', runner:'Runner'};
 const AMOUNT = {wave:'Delay between bulbs', smoothwave:'Delay between bulbs', shimmer:'Depth', twinkle:'How many sparkle', comet:'How close together', fire:'Flicker', aurora:'Band size', chase:'Block size'};
 const CHIPS = {control: ['Slower', 'Faster', 'More gold', 'More silver', 'Dimmer', 'Surprise me', 'Change it back'],
   themes: ['Save this as …', 'Make a cozy theme', 'Make a party theme'], schedule: ['On at sunset', 'Off at midnight', 'Off at 11 on weekdays']};
@@ -1465,6 +1495,7 @@ function syncControls() {
   if (key !== shownColors && !colorDragging && !colorWriting && !colorPending && !$('colorPicker').matches(':popover-open')) { shownColors = key; colorsUI(cs.map(c => [...c]), anim); }
 }
 function draw() {
+  markTabs();  // keeps the on/off line under each light's name current
   const ready = !(light === 'all' ? ids() : [light]).some(k => !state?.lights[k]?.frame);
   $('selCount').textContent = sel.size ? `${sel.size} selected` : 'Tap or swipe segments to select';
   $('paintTools').classList.toggle('off-sel', !sel.size || !ready);
@@ -1625,11 +1656,47 @@ let tabsKey = '';
 function drawTabs() {
   const tabs = ids().map(k => [k, nameOf(k)]); if (tabs.length > 1) tabs.push(['all', 'All']);
   const key = JSON.stringify(tabs);
-  if (key !== tabsKey) { tabsKey = key; $('tabs').replaceChildren(...tabs.map(([k, n]) => { const b = document.createElement('button'); b.dataset.k = k; b.textContent = b.title = n; b.setAttribute('role', 'tab'); return b; })); }
+  if (key !== tabsKey) { tabsKey = key; $('tabs').replaceChildren(...tabs.map(([k, n]) => {
+    const b = document.createElement('button'); b.className = 'tabbtn'; b.dataset.k = k; b.title = n; b.setAttribute('role', 'tab');
+    const name = document.createElement('span'); name.textContent = n;
+    const pw = document.createElement('small'); pw.className = 'pw';
+    b.append(name, pw); return b;
+  })); }
   $('tabs').hidden = setupOpen || tabs.length < 2;
+  $('syncOpen').hidden = setupOpen || ids().length < 2;
+  $('syncAll').hidden = light === 'all' || ids().length < 2;
   markTabs();
 }
-const markTabs = () => $('tabs').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.k === light); b.setAttribute('aria-selected', b.dataset.k === light); });
+async function openSync() {
+  const keys = ids();
+  if (keys.length < 2) return toast('Add a second light first.', true);
+  let shows;
+  try { shows = await (await fetch('/api/sync-previews')).json(); } catch (_) { return toast(OFFLINE, true); }
+  $('syncLights').replaceChildren(...keys.map(k => {
+    const s = state.lights[k] || {}, card = document.createElement('div'); card.className = 'synclight';
+    const name = document.createElement('b'); name.textContent = nameOf(k);
+    const cv = document.createElement('canvas'); cv.width = 240; cv.height = 26; cv.className = 'syncshow';
+    if (shows[k]) clips.push({cv, frames: shows[k]});
+    const info = document.createElement('span'); info.className = 'hint';
+    info.textContent = !s.on ? 'Off' : (NAMES[s.effect] || s.effect || '');
+    card.append(name, cv, info); return card;
+  }));
+  $('syncPairs').replaceChildren(...keys.flatMap(from => keys.filter(to => to !== from).map(to => {
+    const b = document.createElement('button'); b.className = 'btn'; b.style.cssText = 'width:100%;margin-top:8px';
+    b.textContent = `Sync ${nameOf(from)} → ${nameOf(to)}`; b.onclick = () => syncLight(from, to); return b;
+  })));
+  $('syncBox').classList.add('on'); $('syncBox').querySelector('h2').focus();
+}
+function hideSync() { if (!$('syncBox').classList.contains('on')) return; $('syncBox').classList.remove('on'); $('syncOpen').focus(); }
+const syncLight = (from, to) => { hideSync(); return post('/api/sync', {from, to}, `Synced ${nameOf(from)} to ${nameOf(to)}`); };
+const syncAll = () => light !== 'all' && post('/api/sync', {from: light, to: 'all'}, `Synced ${nameOf(light)} to all lights`);
+const markTabs = () => $('tabs').querySelectorAll('button').forEach(b => {
+  b.classList.toggle('on', b.dataset.k === light); b.setAttribute('aria-selected', b.dataset.k === light);
+  const pw = b.querySelector('.pw'), s = b.dataset.k === 'all' ? null : state?.lights?.[b.dataset.k];
+  if (!pw) return;
+  pw.hidden = !s; pw.textContent = s ? (s.on ? 'on' : 'off') : '';
+  pw.className = 'pw' + (s ? (s.on ? ' on' : ' off') : '');
+});
 function fixLight() {  // keep the picked light valid when lights are added, renamed or forgotten
   const ok = k => !!state.lights[k] || (k === 'all' && ids().length > 1);
   if (!ids().length) { light = ''; return; }
@@ -1662,8 +1729,17 @@ async function disconnectAccount() {
 }
 
 let sceneNames = new Set(), favKey = null;
+let scenePal = {};  // scene name -> its colors in order, from the server
+function sceneFrames(pal) {  // an approximation: the palette in bands of 6 bulbs, drifting once around the strip
+  const base = Array.from({length: 24}, (_, i) => pal[Math.floor(i / 6) % pal.length]);
+  return Array.from({length: 36}, (_, f) => { const s = Math.round(f * 24 / 36); return base.map((_, i) => base[(i - s + 48) % 24]); });
+}
 function sceneBtn(name) {
-  const b = document.createElement('button'); b.textContent = name; b.dataset.scene = name;
+  const pal = scenePal[name], b = document.createElement('button'); b.dataset.scene = name; b.className = 'tile';
+  const cv = document.createElement('canvas'); cv.width = 240; cv.height = 26;  // empty bar when the scene has no palette we can read
+  const s = document.createElement('span'); s.textContent = name; b.append(cv, s);
+  if (pal && pal.length) clips.push({cv, frames: sceneFrames(pal)});
+  else b.title = 'No preview for this scene';
   b.onclick = async () => { b.disabled = true; await post('/api/play-scene', {scene:name}, `Playing ${name} on ${where()}`); b.disabled = false; };
   return b;
 }
@@ -1685,11 +1761,12 @@ async function loadOnlightScenes() {
     const j = await r.json();
     if (dev !== light || reading !== onlightRead) return;
     if (j.error) { $('sceneStatus').textContent = j.error; return; }
+    scenePal = j.palettes || {};
     const count = j.categories.reduce((n, c) => n + c.scenes.length, 0);
     $('sceneStatus').textContent = j.offline ? (count ? 'Offline · showing saved scenes.' : 'Offline. Load scenes once while connected to the internet.') : count ? '' : light === 'all' ? 'These lights have no scenes in common. Pick one light.' : 'This light has no scenes.';
     j.categories.filter(c => c.scenes.length).forEach(c => {
       const h = document.createElement('h3'); h.textContent = c.name;
-      const row = document.createElement('div'); row.className = 'tabs';
+      const row = document.createElement('div'); row.className = 'tabs scenegrid';
       c.scenes.forEach(name => { sceneNames.add(name); row.append(sceneBtn(name)); });
       $('sceneCategories').append(h, row);
     });
@@ -1803,11 +1880,11 @@ function drawSetup() {
   if (key === setupKey) return; setupKey = key;
   const used = new Set(saved.map(nameOf)), next = () => { let n = 1; while (used.has(`Light ${n}`)) n++; used.add(`Light ${n}`); return `Light ${n}`; };
   const rows = saved.map(k => {
-    const s = state.lights[k], label = `${s.sku} · ${s.short}`, b = document.createElement('button');
+    const s = state.lights[k], label = `Model ${s.sku} · ID ${s.short}`, b = document.createElement('button');
     b.className = 'btn'; b.textContent = 'Forget'; b.setAttribute('aria-label', `Forget ${s.name}`); b.onclick = () => forget(k);
     return lightRow(k, label, typed[k] ?? s.name, wsteps ? '' : b, false, s.capabilities.razer && s.capabilities.bulbs);
   }).concat(found.map(f => {
-    const label = `${f.sku} · ${f.short}`, c = document.createElement('label'); c.className = 'chk';
+    const label = `Model ${f.sku} · ID ${f.short}`, c = document.createElement('label'); c.className = 'chk';
     c.innerHTML = '<input type="checkbox" checked>Add'; c.firstChild.setAttribute('aria-label', `Add ${label}`);
     return lightRow(f.id, label, typed[f.id] ?? (govee.devices.find(d => d.id.toUpperCase() === f.id.toUpperCase())?.name || next()), wsteps ? '' : c, true);
   }));
@@ -1816,7 +1893,7 @@ function drawSetup() {
   $('setupTitle').textContent = wsteps ? 'Find your lights' : first ? 'Set up your lights' : 'Manage lights';
   $('setupIntro').textContent = scanning ? 'Looking for lights on your Wi-Fi…' : wsteps ? (rows.length ? 'Tap Flash to blink a light and see which one it is, then give it a name.' : '')
     : found.length ? (first ? 'Found on your Wi-Fi. Tap Flash to blink a light and see which one it is, then give it a name you’ll recognize.' : 'New lights found on your Wi-Fi. Tap Flash to see which one is which, then tick the ones to add.')
-    : first ? 'The app looks for Govee lights on your Wi-Fi.' : 'Rename a light, or forget one you no longer use. Flash blinks a light so you can see which one it is. To add a light, turn on LAN Control for it, then tap Scan again.';
+    : first ? 'The app looks for Govee lights on your Wi-Fi.' : 'Rename a light, or forget one you no longer use. Check the model and ID above the name box match the light you flash. Two lights of the same model look identical here. Flash blinks a light so you can see which one it is. To add a light, turn on LAN Control for it, then tap Scan again.';
   $('setupIntro').classList.toggle('scanning', scanning); $('setupIntro').hidden = !$('setupIntro').textContent;
   $('setupList').hidden = $('setupBtns').hidden = scanning;
   $('setupEmpty').hidden = !first || found.length > 0 || scanning;
@@ -1851,7 +1928,7 @@ async function forget(id) {
   const j = await post('/api/light/forget', {id}, `Forgot “${n}”`);
   if (j && j.ok) delete typed[id];
 }
-$('tabs').onclick = e => { if (e.target.dataset.k) pickTab(e.target.dataset.k); };
+$('tabs').onclick = e => { const b = e.target.closest('button[data-k]'); if (b) pickTab(b.dataset.k); };  // the click may land on the name or on/off text inside the button
 $('tabs').onkeydown = e => {  // arrow keys move between lights, as in any tab list
   const d = {ArrowRight: 1, ArrowLeft: -1}[e.key], bs = [...$('tabs').children], i = bs.indexOf(e.target); if (!d || i < 0) return;
   const b = bs[(i + d + bs.length) % bs.length]; b.focus(); pickTab(b.dataset.k); e.preventDefault();
@@ -1916,7 +1993,7 @@ function showQR() {
   $('qrBox').classList.add('on'); $('qrBox').querySelector('h2').focus();
 }
 function hideQR() { if (!$('qrBox').classList.contains('on')) return; $('qrBox').classList.remove('on'); document.querySelector('[onclick="showQR()"]').focus(); }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { hideQR(); askOpen(false); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { hideQR(); hideSync(); askOpen(false); } });
 let disconnected = false, serverVersion = '';
 async function refresh(quick) {  // quick = only the bulbs; the rest of the page syncs every 4th poll
   try { state = await (await fetch('/api/state?light=' + encodeURIComponent(light || 'all'))).json(); draw(); }
